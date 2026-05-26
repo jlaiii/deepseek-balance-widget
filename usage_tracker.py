@@ -1,4 +1,4 @@
-"""Local usage tracking via SQLite — balance history + token estimates."""
+"""Local usage tracking via SQLite — balance history + stats."""
 
 import sqlite3
 import os
@@ -7,30 +7,37 @@ from dataclasses import dataclass
 
 DATA_DIR = os.path.join(os.path.expanduser("~"), ".deepseek-widget")
 
-# Blended rate for estimating tokens from cost.
-# DeepSeek V3: ¥2/M input, ¥8/M output → blended ~¥4/M.
-# For USD accounts: $0.27/M input, $1.10/M output → blended ~$0.55/M.
-BLENDED_RATES = {"CNY": 4.0, "USD": 0.55}  # per million tokens
-
 
 @dataclass
-class SpendSummary:
-    balance: float
+class BalanceSnapshot:
+    label: str
+    hours_ago: int
+    balance: float | None
     currency: str
-    spend_today: float
-    spend_week: float
-    spend_month: float
-    tokens_today: int
-    tokens_week: int
-    tokens_month: int
-    last_updated: str | None = None
+    change: float | None = None  # delta from now
 
 
 @dataclass
-class HourlyPoint:
-    hour: int  # 0-23
-    tokens: int
-    cost: float
+class HistoryStats:
+    snapshots: list[BalanceSnapshot]
+    current_balance: float | None
+    currency: str
+    high_balance: float | None
+    low_balance: float | None
+    total_records: int
+    timespan_hours: float | None
+    hourly_burn: float
+    daily_burn: float
+    earliest_ts: str | None
+
+
+@dataclass
+class DaySummary:
+    date: str       # "2026-05-26"
+    label: str      # "Today", "Yesterday", "Mon 5/26"
+    start_balance: float | None
+    end_balance: float | None
+    spend: float    # total downward movement that day
 
 
 class UsageTracker:
@@ -43,161 +50,159 @@ class UsageTracker:
 
     def _init_db(self):
         with sqlite3.connect(self.db_path) as conn:
-            conn.executescript("""
+            conn.execute("""
                 CREATE TABLE IF NOT EXISTS balance_log (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     timestamp TEXT NOT NULL,
                     balance REAL NOT NULL,
                     currency TEXT NOT NULL DEFAULT 'CNY'
-                );
-                CREATE INDEX IF NOT EXISTS idx_bal_ts ON balance_log(timestamp);
-
-                CREATE TABLE IF NOT EXISTS token_log (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    timestamp TEXT NOT NULL,
-                    tokens INTEGER NOT NULL,
-                    cost REAL NOT NULL DEFAULT 0.0,
-                    source TEXT NOT NULL DEFAULT 'tracker'
-                );
-                CREATE INDEX IF NOT EXISTS idx_tok_ts ON token_log(timestamp);
+                )
+            """)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_bal_ts ON balance_log(timestamp)
             """)
             conn.commit()
 
-    # ── balance tracking ───────────────────────────────────────────
-
     def record_balance(self, balance: float, currency: str = "CNY"):
-        """Record a balance snapshot and, if balance dropped, record estimated tokens."""
         now = datetime.now().isoformat()
-
         with sqlite3.connect(self.db_path) as conn:
-            # Get previous balance to compute delta
-            prev = conn.execute(
-                "SELECT balance FROM balance_log ORDER BY timestamp DESC LIMIT 1"
-            ).fetchone()
-            prev_balance = prev[0] if prev else balance
-
             conn.execute(
                 "INSERT INTO balance_log (timestamp, balance, currency) VALUES (?, ?, ?)",
                 (now, balance, currency),
             )
-
-            # If balance dropped, estimate tokens spent since last record
-            delta = round(prev_balance - balance, 8)
-            if delta > 0:
-                rate = BLENDED_RATES.get(currency, 4.0)
-                est_tokens = int(delta / rate * 1_000_000)
-                conn.execute(
-                    "INSERT INTO token_log (timestamp, tokens, cost, source) VALUES (?, ?, ?, ?)",
-                    (now, est_tokens, delta, "tracker"),
-                )
-
             conn.commit()
 
-    # ── queries ────────────────────────────────────────────────────
+    def get_daily_breakdown(self, days: int = 14) -> list[DaySummary]:
+        """Per-day balance and spend for the last N days."""
+        today = date.today()
+        result = []
 
-    def get_hourly_tokens(self) -> list[HourlyPoint]:
-        """Last 24 hours of estimated token usage, bucketed by hour."""
-        now = datetime.now()
-        since = (now - timedelta(hours=24)).isoformat()
-
-        buckets: dict[int, list[int, float]] = {}
         with sqlite3.connect(self.db_path) as conn:
+            for i in range(days):
+                d = today - timedelta(days=i)
+                day_str = d.isoformat()
+                next_str = (d + timedelta(days=1)).isoformat()
+
+                # First and last balance of the day
+                first = conn.execute(
+                    "SELECT balance FROM balance_log WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp ASC LIMIT 1",
+                    (day_str, next_str),
+                ).fetchone()
+
+                last = conn.execute(
+                    "SELECT balance FROM balance_log WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp DESC LIMIT 1",
+                    (day_str, next_str),
+                ).fetchone()
+
+                if not first and not last:
+                    continue  # no data for this day
+
+                # Compute spend for the day
+                rows = conn.execute(
+                    "SELECT balance FROM balance_log WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp ASC",
+                    (day_str, next_str),
+                ).fetchall()
+
+                spend = 0.0
+                if len(rows) >= 2:
+                    prev = rows[0][0]
+                    for (bal,) in rows[1:]:
+                        if bal < prev:
+                            spend += prev - bal
+                        prev = bal
+
+                # Label
+                if i == 0:
+                    label = "Today"
+                elif i == 1:
+                    label = "Yesterday"
+                else:
+                    label = d.strftime("%a %m/%d")
+
+                result.append(DaySummary(
+                    date=day_str,
+                    label=label,
+                    start_balance=round(first[0], 4) if first else None,
+                    end_balance=round(last[0], 4) if last else None,
+                    spend=round(spend, 4),
+                ))
+
+        return result
+
+    def get_stats(self) -> HistoryStats:
+        now = datetime.now()
+
+        with sqlite3.connect(self.db_path) as conn:
+            # All data
             rows = conn.execute(
-                "SELECT timestamp, tokens, cost FROM token_log WHERE timestamp >= ? ORDER BY timestamp",
-                (since,),
+                "SELECT balance, currency, timestamp FROM balance_log ORDER BY timestamp ASC"
             ).fetchall()
 
-        for ts, tokens, cost in rows:
-            try:
-                dt = datetime.fromisoformat(ts)
-            except ValueError:
-                continue
-            h = dt.hour
-            if h not in buckets:
-                buckets[h] = [0, 0.0]
-            buckets[h][0] += tokens
-            buckets[h][1] += cost
+            if not rows:
+                return HistoryStats(
+                    snapshots=[], current_balance=None, currency="USD",
+                    high_balance=None, low_balance=None, total_records=0,
+                    timespan_hours=None, hourly_burn=0.0, daily_burn=0.0,
+                    earliest_ts=None,
+                )
 
-        return [
-            HourlyPoint(hour=h,
-                        tokens=buckets[h][0] if h in buckets else 0,
-                        cost=buckets[h][1] if h in buckets else 0.0)
-            for h in range(24)
-        ]
+            currency = rows[-1][1]
+            current = rows[-1][0]
+            high = max(r[0] for r in rows)
+            low = min(r[0] for r in rows)
+            first_ts = datetime.fromisoformat(rows[0][2])
+            last_ts = datetime.fromisoformat(rows[-1][2])
+            span_hours = max(0.01, (last_ts - first_ts).total_seconds() / 3600)
 
-    def get_summary(self, current_balance: float, currency: str = "CNY") -> SpendSummary:
-        today_str = date.today().isoformat()
-        week_ago = (date.today() - timedelta(days=7)).isoformat()
-        month_start = f"{date.today().strftime('%Y-%m')}-01"
+            # Cumulative spend (sum of negative deltas)
+            total_spend = 0.0
+            prev = rows[0][0]
+            for bal, _, _ in rows[1:]:
+                if bal < prev:
+                    total_spend += prev - bal
+                prev = bal
+            hourly_burn = round(total_spend / span_hours, 6)
+            daily_burn = round(hourly_burn * 24, 4)
 
-        with sqlite3.connect(self.db_path) as conn:
-            spend_today = self._cumulative_spend(conn, today_str, current_balance)
-            spend_week = self._cumulative_spend(conn, week_ago, current_balance)
-            spend_month = self._cumulative_spend(conn, month_start, current_balance)
+            # Snapshots at key timepoints — find closest record to each target
+            checkpoints = [
+                ("Now", 0),
+                ("30m ago", 0.5),
+                ("1h ago", 1),
+                ("2h ago", 2),
+                ("4h ago", 4),
+                ("8h ago", 8),
+                ("24h ago", 24),
+                ("3d ago", 72),
+                ("7d ago", 168),
+            ]
 
-            tok_today = self._sum_tokens_since(conn, today_str)
-            tok_week = self._sum_tokens_since(conn, week_ago)
-            tok_month = self._sum_tokens_since(conn, month_start)
+            snapshots = []
+            for label, hours in checkpoints:
+                target = now - timedelta(hours=hours)
+                # Find record closest to target time (at or before target)
+                row = conn.execute(
+                    """SELECT balance FROM balance_log
+                       WHERE timestamp <= ?
+                       ORDER BY timestamp DESC LIMIT 1""",
+                    (target.isoformat(),),
+                ).fetchone()
+                bal = round(row[0], 4) if row else None
+                chg = round(current - bal, 4) if (bal is not None and hours > 0) else None
+                snapshots.append(BalanceSnapshot(
+                    label=label, hours_ago=hours,
+                    balance=bal, currency=currency, change=chg,
+                ))
 
-            last = conn.execute(
-                "SELECT timestamp FROM balance_log ORDER BY timestamp DESC LIMIT 1"
-            ).fetchone()
-
-        rate = BLENDED_RATES.get(currency, 4.0)
-        if tok_today == 0 and spend_today > 0:
-            tok_today = int(spend_today / rate * 1_000_000)
-        if tok_week == 0 and spend_week > 0:
-            tok_week = int(spend_week / rate * 1_000_000)
-        if tok_month == 0 and spend_month > 0:
-            tok_month = int(spend_month / rate * 1_000_000)
-
-        return SpendSummary(
-            balance=current_balance,
+        return HistoryStats(
+            snapshots=snapshots,
+            current_balance=round(current, 4),
             currency=currency,
-            spend_today=round(spend_today, 4),
-            spend_week=round(spend_week, 4),
-            spend_month=round(spend_month, 4),
-            tokens_today=tok_today,
-            tokens_week=tok_week,
-            tokens_month=tok_month,
-            last_updated=last[0] if last else None,
+            high_balance=round(high, 4),
+            low_balance=round(low, 4),
+            total_records=len(rows),
+            timespan_hours=round(span_hours, 1),
+            hourly_burn=hourly_burn,
+            daily_burn=daily_burn,
+            earliest_ts=rows[0][2],
         )
-
-    def _cumulative_spend(self, conn, since: str, current_balance: float) -> float:
-        """Sum all balance drops in the period. Handles top-ups correctly by
-        tracking consecutive balance decreases — a balance increase is a top-up
-        and does NOT subtract from prior spend."""
-        rows = conn.execute(
-            "SELECT balance FROM balance_log WHERE timestamp >= ? ORDER BY timestamp ASC",
-            (since,),
-        ).fetchall()
-
-        if not rows:
-            # No records in period — check if there's a record just before
-            prev = conn.execute(
-                "SELECT balance FROM balance_log WHERE timestamp < ? ORDER BY timestamp DESC LIMIT 1",
-                (since,),
-            ).fetchone()
-            if prev:
-                return max(0, round(prev[0] - current_balance, 4))
-            return 0.0
-
-        spend = 0.0
-        prev = rows[0][0]
-        for (bal,) in rows[1:]:
-            if bal < prev:
-                spend += prev - bal
-            prev = bal  # if bal > prev, user topped up — reset baseline
-
-        # Include delta from last record to current balance
-        if current_balance < prev:
-            spend += prev - current_balance
-
-        return round(spend, 4)
-
-    def _sum_tokens_since(self, conn, since: str) -> int:
-        row = conn.execute(
-            "SELECT COALESCE(SUM(tokens), 0) FROM token_log WHERE timestamp >= ?",
-            (since,),
-        ).fetchone()
-        return row[0] if row else 0
