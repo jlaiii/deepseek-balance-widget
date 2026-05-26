@@ -4,118 +4,296 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DeepSeek Balance Widget</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #0a0a0b;
+            --surface: #131316;
+            --surface-2: #1a1a1f;
+            --border: #25252b;
+            --text: #f4f4f6;
+            --muted: #878793;
+            --accent: #3b82f6;
+            --accent-dim: #2563eb;
+            --green: #22c55e;
+            --gradient-1: #3b82f6;
+            --gradient-2: #6366f1;
+        }
+
+        html { scroll-behavior: smooth; }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #0d1117;
-            color: #e6edf3;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
         }
-        .container {
-            max-width: 600px;
-            padding: 48px 32px;
-            text-align: center;
+
+        /* ---- nav ---- */
+        nav {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+            background: rgba(10,10,11,0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            height: 56px;
         }
-        .preview {
-            background: #161b22;
-            border: 1px solid #30363d;
-            border-radius: 12px;
-            padding: 32px 24px;
-            margin-bottom: 32px;
-            display: inline-block;
+        nav .inner {
+            max-width: 1100px; margin: 0 auto;
+            height: 100%;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 24px;
         }
-        .preview .label {
-            font-size: 14px;
-            color: #8b949e;
-            margin-bottom: 4px;
+        nav .logo { font-weight: 700; font-size: 16px; letter-spacing: -0.3px; }
+        nav .links { display: flex; gap: 24px; align-items: center; }
+        nav a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: color 0.15s; }
+        nav a:hover { color: var(--text); }
+        nav .btn-nav {
+            background: var(--text); color: var(--bg);
+            padding: 6px 16px; border-radius: 6px;
+            font-weight: 600; font-size: 13px;
+            transition: opacity 0.15s;
         }
-        .preview .balance {
-            font-size: 40px;
-            font-weight: 700;
-            color: #3fb950;
+        nav .btn-nav:hover { opacity: 0.85; color: var(--bg); }
+
+        /* ---- hero ---- */
+        .hero {
+            max-width: 1100px; margin: 0 auto;
+            padding: 120px 24px 80px;
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 64px; align-items: center;
         }
-        .preview .time {
-            font-size: 12px;
-            color: #8b949e;
-            margin-top: 12px;
+        .hero-text h1 {
+            font-size: 48px; font-weight: 800; letter-spacing: -1.5px;
+            line-height: 1.1; margin-bottom: 20px;
         }
-        h1 { font-size: 28px; margin-bottom: 8px; }
-        p.subtitle { color: #8b949e; font-size: 16px; margin-bottom: 32px; }
+        .hero-text h1 span {
+            background: linear-gradient(135deg, var(--gradient-1), var(--gradient-2));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero-text p {
+            color: var(--muted); font-size: 17px; line-height: 1.7;
+            margin-bottom: 32px; max-width: 440px;
+        }
+        .hero-buttons { display: flex; gap: 12px; }
         .btn {
-            display: inline-block;
-            padding: 10px 20px;
-            border-radius: 6px;
-            text-decoration: none;
-            font-weight: 600;
-            font-size: 14px;
-            margin: 4px;
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 12px 24px; border-radius: 8px;
+            font-size: 14px; font-weight: 600; text-decoration: none;
+            transition: all 0.15s; cursor: pointer;
         }
-        .btn-primary { background: #238636; color: #fff; }
-        .btn-primary:hover { background: #2ea043; }
-        .btn-secondary { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
-        .btn-secondary:hover { background: #30363d; }
-        .features {
-            text-align: left;
-            margin-top: 40px;
-            display: grid;
-            gap: 12px;
+        .btn-primary {
+            background: var(--text); color: var(--bg);
         }
-        .features li {
-            color: #8b949e;
-            font-size: 14px;
-            list-style: none;
-            padding-left: 20px;
-            position: relative;
+        .btn-primary:hover { opacity: 0.85; }
+        .btn-outline {
+            background: transparent; color: var(--text);
+            border: 1px solid var(--border);
         }
-        .features li::before {
-            content: ">";
-            position: absolute;
-            left: 0;
-            color: #58a6ff;
+        .btn-outline:hover { background: var(--surface-2); border-color: #333; }
+
+        /* preview card */
+        .hero-preview {
+            display: flex; justify-content: center;
         }
+        .widget-mock {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 28px 32px 24px;
+            width: 260px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03);
+        }
+        .widget-mock .mock-titlebar {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 16px;
+        }
+        .widget-mock .mock-titlebar span {
+            font-size: 12px; font-weight: 600; color: var(--muted);
+        }
+        .widget-mock .mock-titlebar .dots {
+            display: flex; gap: 5px;
+        }
+        .widget-mock .mock-titlebar .dots i {
+            width: 8px; height: 8px; border-radius: 50%; background: var(--border);
+        }
+        .widget-mock .mock-label {
+            font-size: 12px; color: var(--muted); margin-bottom: 2px;
+        }
+        .widget-mock .mock-balance {
+            font-size: 36px; font-weight: 800; color: var(--green);
+            letter-spacing: -0.5px;
+        }
+        .widget-mock .mock-time {
+            font-size: 11px; color: var(--muted); margin-top: 14px;
+        }
+
+        /* ---- features ---- */
+        .section {
+            max-width: 1100px; margin: 0 auto; padding: 0 24px 100px;
+        }
+        .section h2 {
+            font-size: 14px; font-weight: 600; letter-spacing: 1px;
+            text-transform: uppercase; color: var(--muted); margin-bottom: 24px;
+        }
+        .feature-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+        .feature-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px; padding: 24px;
+            transition: border-color 0.2s;
+        }
+        .feature-card:hover { border-color: #333; }
+        .feature-card .icon {
+            width: 36px; height: 36px; border-radius: 8px;
+            background: var(--surface-2);
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 14px; font-size: 16px;
+        }
+        .feature-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+        .feature-card p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+        /* ---- install ---- */
+        #install { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+        #install .inner { max-width: 1100px; margin: 0 auto; padding: 80px 24px; }
+        #install h2 { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 32px; }
+        #install pre {
+            background: var(--bg); border: 1px solid var(--border);
+            border-radius: 10px; padding: 20px 24px;
+            overflow-x: auto; font-size: 13px; line-height: 1.8;
+        }
+        #install code { color: #a5b4cb; font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace; }
+        #install .highlight { color: var(--green); }
+
+        /* ---- footer ---- */
         footer {
-            margin-top: 48px;
-            color: #484f58;
-            font-size: 12px;
+            max-width: 1100px; margin: 0 auto;
+            padding: 32px 24px;
+            display: flex; justify-content: space-between; align-items: center;
+            color: var(--muted); font-size: 13px;
         }
-        footer a { color: #58a6ff; text-decoration: none; }
+        footer a { color: var(--muted); text-decoration: none; }
+        footer a:hover { color: var(--text); }
+
+        /* ---- responsive ---- */
+        @media (max-width: 768px) {
+            .hero { grid-template-columns: 1fr; gap: 40px; padding: 100px 24px 60px; }
+            .hero-text h1 { font-size: 36px; }
+            .feature-grid { grid-template-columns: 1fr; }
+            .hero-preview { order: -1; }
+        }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="preview">
-            <div class="label">Balance</div>
-            <div class="balance">$ 9.62</div>
-            <div class="time">Updated just now</div>
+
+<nav>
+    <div class="inner">
+        <div class="logo">DeepSeek Balance</div>
+        <div class="links">
+            <a href="#features">Features</a>
+            <a href="#install">Install</a>
+            <a href="https://github.com/jlaiii/deepseek-balance-widget">GitHub</a>
+            <a href="https://github.com/jlaiii/deepseek-balance-widget" class="btn-nav">Download</a>
         </div>
-        <h1>DeepSeek Balance Widget</h1>
-        <p class="subtitle">Minimal floating desktop widget for your DeepSeek API balance</p>
-        <a href="https://github.com/jlaiii/deepseek-balance-widget" class="btn btn-primary">Download</a>
-        <a href="#install" class="btn btn-secondary">Install Guide</a>
-
-        <ul class="features">
-            <li>Live balance — auto-refreshes every 30 seconds</li>
-            <li>Relative timestamp — "just now", "3s ago", "2m ago"</li>
-            <li>Always-on-top frameless window, draggable anywhere</li>
-            <li>Dark theme matching GitHub's color scheme</li>
-            <li>Right-click Settings to configure your API key</li>
-        </ul>
-
-        <div id="install" style="text-align:left;margin-top:40px;">
-            <h2 style="font-size:18px;margin-bottom:12px;">Install</h2>
-            <pre style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:16px;color:#c9d1d9;font-size:13px;overflow-x:auto;">pip install customtkinter requests
-git clone https://github.com/jlaiii/deepseek-balance-widget.git
-cd deepseek-balance-widget
-pythonw main.py</pre>
-        </div>
-
-        <footer>
-            <a href="https://github.com/jlaiii/deepseek-balance-widget">GitHub</a> · MIT License
-        </footer>
     </div>
+</nav>
+
+<section class="hero">
+    <div class="hero-text">
+        <h1>Track your <span>DeepSeek</span> balance at a glance</h1>
+        <p>A minimal desktop widget that displays your API balance in real time. Always on top, always up to date. No clutter, no distractions.</p>
+        <div class="hero-buttons">
+            <a href="https://github.com/jlaiii/deepseek-balance-widget" class="btn btn-primary">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                View on GitHub
+            </a>
+            <a href="#install" class="btn btn-outline">Install Guide</a>
+        </div>
+    </div>
+    <div class="hero-preview">
+        <div class="widget-mock">
+            <div class="mock-titlebar">
+                <span>DeepSeek Balance</span>
+                <div class="dots"><i></i><i></i></div>
+            </div>
+            <div class="mock-label">Balance</div>
+            <div class="mock-balance">$9.62</div>
+            <div class="mock-time">Updated just now</div>
+        </div>
+    </div>
+</section>
+
+<section id="features" class="section">
+    <h2>Features</h2>
+    <div class="feature-grid">
+        <div class="feature-card">
+            <div class="icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            <h3>Auto-refreshing</h3>
+            <p>Polls the DeepSeek API every 30 seconds. The relative timestamp updates every second so you always know how fresh the data is.</p>
+        </div>
+        <div class="feature-card">
+            <div class="icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
+            <h3>Always on top</h3>
+            <p>Frameless floating window that stays above other windows. Drag it anywhere on your desktop. No taskbar entry.</p>
+        </div>
+        <div class="feature-card">
+            <div class="icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8b949e" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </div>
+            <h3>Right-click settings</h3>
+            <p>Configure your API key in seconds. Right-click the widget, select Settings, paste your key, and save.</p>
+        </div>
+        <div class="feature-card">
+            <div class="icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </div>
+            <h3>Dark theme</h3>
+            <p>Designed with a low-contrast dark palette that sits unobtrusively on your desktop without causing eye strain.</p>
+        </div>
+        <div class="feature-card">
+            <div class="icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <h3>Zero bloat</h3>
+            <p>Two dependencies: CustomTkinter for the UI and Requests for the API. No frameworks, no installers, no Electron.</p>
+        </div>
+        <div class="feature-card">
+            <div class="icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><line x1="16" y1="2" x2="16" y2="22"/></svg>
+            </div>
+            <h3>Silent launcher</h3>
+            <p>Double-click run.vbs to launch without a console window. The widget appears silently in the corner of your screen.</p>
+        </div>
+    </div>
+</section>
+
+<section id="install">
+    <div class="inner">
+        <h2>Install</h2>
+        <pre><code><span class="highlight">pip</span> install customtkinter requests
+
+<span class="highlight">git clone</span> https://github.com/jlaiii/deepseek-balance-widget.git
+<span class="highlight">cd</span> deepseek-balance-widget
+<span class="highlight">pythonw</span> main.py</code></pre>
+    </div>
+</section>
+
+<footer>
+    <span>DeepSeek Balance Widget &middot; MIT License</span>
+    <a href="https://github.com/jlaiii/deepseek-balance-widget">GitHub</a>
+</footer>
+
 </body>
 </html>
