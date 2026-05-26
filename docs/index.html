@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepSeek Balance Widget</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0d1117;
+            color: #e6edf3;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            max-width: 600px;
+            padding: 48px 32px;
+            text-align: center;
+        }
+        .preview {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 32px 24px;
+            margin-bottom: 32px;
+            display: inline-block;
+        }
+        .preview .label {
+            font-size: 14px;
+            color: #8b949e;
+            margin-bottom: 4px;
+        }
+        .preview .balance {
+            font-size: 40px;
+            font-weight: 700;
+            color: #3fb950;
+        }
+        .preview .time {
+            font-size: 12px;
+            color: #8b949e;
+            margin-top: 12px;
+        }
+        h1 { font-size: 28px; margin-bottom: 8px; }
+        p.subtitle { color: #8b949e; font-size: 16px; margin-bottom: 32px; }
+        .btn {
+            display: inline-block;
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 14px;
+            margin: 4px;
+        }
+        .btn-primary { background: #238636; color: #fff; }
+        .btn-primary:hover { background: #2ea043; }
+        .btn-secondary { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
+        .btn-secondary:hover { background: #30363d; }
+        .features {
+            text-align: left;
+            margin-top: 40px;
+            display: grid;
+            gap: 12px;
+        }
+        .features li {
+            color: #8b949e;
+            font-size: 14px;
+            list-style: none;
+            padding-left: 20px;
+            position: relative;
+        }
+        .features li::before {
+            content: ">";
+            position: absolute;
+            left: 0;
+            color: #58a6ff;
+        }
+        footer {
+            margin-top: 48px;
+            color: #484f58;
+            font-size: 12px;
+        }
+        footer a { color: #58a6ff; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="preview">
+            <div class="label">Balance</div>
+            <div class="balance">$ 9.62</div>
+            <div class="time">Updated just now</div>
+        </div>
+        <h1>DeepSeek Balance Widget</h1>
+        <p class="subtitle">Minimal floating desktop widget for your DeepSeek API balance</p>
+        <a href="https://github.com/jlaiii/deepseek-balance-widget" class="btn btn-primary">Download</a>
+        <a href="#install" class="btn btn-secondary">Install Guide</a>
+
+        <ul class="features">
+            <li>Live balance — auto-refreshes every 30 seconds</li>
+            <li>Relative timestamp — "just now", "3s ago", "2m ago"</li>
+            <li>Always-on-top frameless window, draggable anywhere</li>
+            <li>Dark theme matching GitHub's color scheme</li>
+            <li>Right-click Settings to configure your API key</li>
+        </ul>
+
+        <div id="install" style="text-align:left;margin-top:40px;">
+            <h2 style="font-size:18px;margin-bottom:12px;">Install</h2>
+            <pre style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:16px;color:#c9d1d9;font-size:13px;overflow-x:auto;">pip install customtkinter requests
+git clone https://github.com/jlaiii/deepseek-balance-widget.git
+cd deepseek-balance-widget
+pythonw main.py</pre>
+        </div>
+
+        <footer>
+            <a href="https://github.com/jlaiii/deepseek-balance-widget">GitHub</a> · MIT License
+        </footer>
+    </div>
+</body>
+</html>
